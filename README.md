@@ -10,6 +10,14 @@
 - `tiku.json`：题库数据
 - `se_regressor.py`：命令行刷题脚本
 
+## 引用声明
+
+本项目中的 `se_regressor.py` 和 `tiku.json` 来源于 CC98 帖子：
+
+https://www.cc98.org/topic/6210402
+
+原始内容由 CC98 用户 nofound404、马二马纯上和小角龙提供。
+
 ## 使用前端页面
 
 进入项目目录：
