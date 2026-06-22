@@ -1,0 +1,29 @@
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+env/
+ENV/
+
+# Local environment and tooling
+.env
+.env.*
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Generated quiz outputs
+record/
+incorrect_*.json
+
+# Editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
