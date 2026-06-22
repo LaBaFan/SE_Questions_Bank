@@ -33,6 +33,8 @@ const els = {
   questionTitle: document.querySelector("#question-title"),
   options: document.querySelector("#options"),
   feedback: document.querySelector("#feedback"),
+  explanationPanel: document.querySelector("#explanation-panel"),
+  explanationText: document.querySelector("#explanation-text"),
   submitBtn: document.querySelector("#submit-btn"),
   nextBtn: document.querySelector("#next-btn"),
   summaryCopy: document.querySelector("#summary-copy"),
@@ -44,14 +46,16 @@ const els = {
 };
 
 const themeKey = "se-regressor-theme";
-const progressKey = "se-regressor-progress";
+const progressKey = "se-regressor-progress-v3";
 
 function normalizeQuestion(chapter, question) {
   return {
+    ...question,
     chapter,
     topic: question.topic,
-    answer: question.answer,
+    answer: normalizeAnswer(question.answer),
     options: question.options,
+    explanation: question.explanation || "",
   };
 }
 
@@ -66,6 +70,10 @@ function shuffle(items) {
 
 function optionLetter(option) {
   return option.trim().charAt(0).toUpperCase();
+}
+
+function normalizeAnswer(answer) {
+  return [...new Set(String(answer).toUpperCase().match(/[A-Z]/g) || [])].sort().join("");
 }
 
 function selectedAnswer() {
@@ -141,6 +149,16 @@ function revokeWrongDownload() {
   els.wrongFileNote.textContent = "";
 }
 
+function hideExplanation() {
+  els.explanationPanel.classList.add("hidden");
+  els.explanationText.textContent = "";
+}
+
+function renderExplanation(question) {
+  els.explanationText.textContent = question.explanation || "暂无解析。";
+  els.explanationPanel.classList.remove("hidden");
+}
+
 function setVisible(view) {
   els.loading.classList.toggle("hidden", view !== "loading");
   els.quiz.classList.toggle("hidden", view !== "quiz");
@@ -206,6 +224,7 @@ function renderAnsweredState(answer) {
     els.feedback.textContent = `错误。正确答案：${question.answer}`;
     els.feedback.className = "feedback bad";
   }
+  renderExplanation(question);
 }
 
 function renderChapterOptions() {
@@ -240,6 +259,7 @@ function renderQuestion(options = {}) {
   els.questionTitle.textContent = question.topic;
   els.feedback.textContent = "";
   els.feedback.className = "feedback";
+  hideExplanation();
   els.submitBtn.disabled = shouldRestoreAnswer;
   els.nextBtn.classList.toggle("hidden", !shouldRestoreAnswer);
 
@@ -318,6 +338,7 @@ function submitAnswer() {
     els.feedback.textContent = `错误。正确答案：${question.answer}`;
     els.feedback.className = "feedback bad";
   }
+  renderExplanation(question);
   renderSessionProgress();
   saveProgress();
 }
@@ -362,6 +383,16 @@ function renderSummary() {
         <p>${question.topic}</p>
         <p>你的答案：${question.userAnswer}；正确答案：${question.answer}</p>
       `;
+      if (question.explanation) {
+        const details = document.createElement("details");
+        details.className = "wrong-explanation";
+        const summary = document.createElement("summary");
+        summary.textContent = "解析";
+        const explanation = document.createElement("div");
+        explanation.textContent = question.explanation;
+        details.append(summary, explanation);
+        card.append(details);
+      }
       els.wrongList.append(card);
     });
   }
@@ -370,12 +401,16 @@ function renderSummary() {
 }
 
 function restoreProgress(progress) {
-  state.currentQuestions = progress.currentQuestions;
-  state.wrongQuestions = Array.isArray(progress.wrongQuestions) ? progress.wrongQuestions : [];
+  state.currentQuestions = progress.currentQuestions.map((question) =>
+    normalizeQuestion(question.chapter, question),
+  );
+  state.wrongQuestions = Array.isArray(progress.wrongQuestions)
+    ? progress.wrongQuestions.map((question) => normalizeQuestion(question.chapter, question))
+    : [];
   state.correctCount = Number(progress.correctCount) || 0;
   state.currentIndex = progress.currentIndex;
   state.answered = Boolean(progress.answered);
-  state.currentAnswer = progress.currentAnswer || "";
+  state.currentAnswer = normalizeAnswer(progress.currentAnswer || "");
 
   if ([...els.chapterSelect.options].some((option) => option.value === progress.chapter)) {
     els.chapterSelect.value = progress.chapter;
@@ -400,6 +435,7 @@ function createWrongQuestionBank() {
       topic: question.topic,
       answer: question.answer,
       options: question.options,
+      explanation: question.explanation,
     },
   ]);
   const blob = new Blob([JSON.stringify(wrongBank, null, 2)], {
