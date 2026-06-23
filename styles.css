@@ -354,10 +354,56 @@ select {
   padding: 16px;
 }
 
+.explanation-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
 .explanation h3 {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: 1.05rem;
   line-height: 1.2;
+}
+
+.source-toggle {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.source-button {
+  min-height: 32px;
+  border: 0;
+  border-radius: 0;
+  padding: 0 12px;
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.88rem;
+}
+
+.source-button + .source-button {
+  border-left: 1px solid var(--line);
+}
+
+.source-button:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.source-button.active {
+  color: var(--button-text);
+  background: var(--ink);
+}
+
+.source-button:disabled {
+  opacity: 0.38;
 }
 
 #explanation-text,

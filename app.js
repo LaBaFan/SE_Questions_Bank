@@ -1,5 +1,6 @@
 const state = {
   bank: {},
+  pdfExplanations: new Map(),
   allQuestions: [],
   currentQuestions: [],
   wrongQuestions: [],
@@ -7,6 +8,7 @@ const state = {
   currentIndex: 0,
   answered: false,
   currentAnswer: "",
+  explanationSource: "pdf",
   wrongDownloadUrl: "",
 };
 
@@ -35,6 +37,7 @@ const els = {
   feedback: document.querySelector("#feedback"),
   explanationPanel: document.querySelector("#explanation-panel"),
   explanationText: document.querySelector("#explanation-text"),
+  explanationSourceButtons: document.querySelectorAll("[data-explanation-source]"),
   submitBtn: document.querySelector("#submit-btn"),
   nextBtn: document.querySelector("#next-btn"),
   summaryCopy: document.querySelector("#summary-copy"),
@@ -49,14 +52,35 @@ const themeKey = "se-regressor-theme";
 const progressKey = "se-regressor-progress-v3";
 
 function normalizeQuestion(chapter, question) {
+  const questionNo = question.questionNo || question.question_no || extractQuestionNo(question.topic);
+  const id = question.id || (questionNo ? `${chapter}-${questionNo}` : "");
+  const pdfRecord = id ? state.pdfExplanations.get(id) : null;
+  const originalExplanation = question.originalExplanation || question.original_explanation || question.explanation || "";
+  const pdfExplanation =
+    question.pdfExplanation ||
+    question.pdf_explanation ||
+    pdfRecord?.explanation ||
+    pdfRecord?.pdf_explanation_full ||
+    "";
+
   return {
     ...question,
     chapter,
+    id,
+    questionNo,
     topic: question.topic,
     answer: normalizeAnswer(question.answer),
     options: question.options,
-    explanation: question.explanation || "",
+    explanation: pdfExplanation || originalExplanation,
+    pdfExplanation,
+    originalExplanation,
+    pdfPages: question.pdfPages || pdfRecord?.pdf_pages || [],
   };
+}
+
+function extractQuestionNo(topic) {
+  const match = String(topic || "").match(/^\s*(\d+)\./);
+  return match ? Number(match[1]) : null;
 }
 
 function shuffle(items) {
@@ -100,6 +124,7 @@ function saveProgress() {
     savedAt: new Date().toISOString(),
     chapter: els.chapterSelect.value,
     shuffle: els.shuffleToggle.checked,
+    explanationSource: state.explanationSource,
     currentQuestions: state.currentQuestions,
     wrongQuestions: state.wrongQuestions,
     correctCount: state.correctCount,
@@ -154,8 +179,50 @@ function hideExplanation() {
   els.explanationText.textContent = "";
 }
 
+function explanationForSource(question, source) {
+  if (source === "original") {
+    return question.originalExplanation || "";
+  }
+
+  return question.pdfExplanation || question.explanation || "";
+}
+
+function fallbackExplanation(question) {
+  return question.pdfExplanation || question.originalExplanation || question.explanation || "";
+}
+
+function setExplanationSource(source) {
+  state.explanationSource = source === "original" ? "original" : "pdf";
+  updateExplanationSourceButtons(state.currentQuestions[state.currentIndex]);
+
+  if (state.answered && state.currentQuestions[state.currentIndex]) {
+    renderExplanation(state.currentQuestions[state.currentIndex]);
+    saveProgress();
+  }
+}
+
+function updateExplanationSourceButtons(question, activeSource = state.explanationSource) {
+  els.explanationSourceButtons.forEach((button) => {
+    const source = button.dataset.explanationSource;
+    const hasText = question ? Boolean(explanationForSource(question, source)) : true;
+    button.classList.toggle("active", source === activeSource);
+    button.disabled = !hasText;
+    button.setAttribute("aria-pressed", String(source === activeSource));
+  });
+}
+
 function renderExplanation(question) {
-  els.explanationText.textContent = question.explanation || "暂无解析。";
+  const selected = explanationForSource(question, state.explanationSource);
+  let effectiveSource = state.explanationSource;
+  if (!selected) {
+    if (question.pdfExplanation) {
+      effectiveSource = "pdf";
+    } else if (question.originalExplanation) {
+      effectiveSource = "original";
+    }
+  }
+  els.explanationText.textContent = selected || fallbackExplanation(question) || "暂无解析。";
+  updateExplanationSourceButtons(question, effectiveSource);
   els.explanationPanel.classList.remove("hidden");
 }
 
@@ -411,6 +478,7 @@ function restoreProgress(progress) {
   state.currentIndex = progress.currentIndex;
   state.answered = Boolean(progress.answered);
   state.currentAnswer = normalizeAnswer(progress.currentAnswer || "");
+  state.explanationSource = progress.explanationSource === "original" ? "original" : "pdf";
 
   if ([...els.chapterSelect.options].some((option) => option.value === progress.chapter)) {
     els.chapterSelect.value = progress.chapter;
@@ -436,6 +504,8 @@ function createWrongQuestionBank() {
       answer: question.answer,
       options: question.options,
       explanation: question.explanation,
+      pdfExplanation: question.pdfExplanation,
+      originalExplanation: question.originalExplanation,
     },
   ]);
   const blob = new Blob([JSON.stringify(wrongBank, null, 2)], {
@@ -465,6 +535,7 @@ async function loadBank() {
     }
 
     state.bank = await response.json();
+    await loadPdfExplanations();
     state.allQuestions = Object.entries(state.bank).flatMap(([chapter, questions]) =>
       questions.map((question) => normalizeQuestion(chapter, question)),
     );
@@ -484,12 +555,31 @@ async function loadBank() {
   }
 }
 
+async function loadPdfExplanations() {
+  try {
+    const response = await fetch("./output/pdf/tiku_pdf_explanations.json", { cache: "no-store" });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const payload = await response.json();
+    const records = Array.isArray(payload.records) ? payload.records : [];
+    state.pdfExplanations = new Map(records.map((record) => [record.id, record]));
+  } catch (error) {
+    state.pdfExplanations = new Map();
+    console.warn("PDF解析读取失败，已回退到原题库解析", error);
+  }
+}
+
 els.startBtn.addEventListener("click", startFromSelection);
 els.themeToggle.addEventListener("click", toggleTheme);
 els.resetProgressBtn.addEventListener("click", resetProgress);
 els.submitBtn.addEventListener("click", submitAnswer);
 els.nextBtn.addEventListener("click", nextQuestion);
 els.restartBtn.addEventListener("click", startFromSelection);
+els.explanationSourceButtons.forEach((button) => {
+  button.addEventListener("click", () => setExplanationSource(button.dataset.explanationSource));
+});
 els.retryWrongBtn.addEventListener("click", () => {
   if (state.wrongQuestions.length > 0) {
     startPractice(state.wrongQuestions);

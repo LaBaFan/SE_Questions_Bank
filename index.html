@@ -84,7 +84,27 @@
 
         <div id="feedback" class="feedback" role="status"></div>
         <section id="explanation-panel" class="explanation panel-inline hidden" aria-label="题目解析">
-          <h3>解析</h3>
+          <div class="explanation-heading">
+            <h3>解析</h3>
+            <div class="source-toggle" role="group" aria-label="解析来源">
+              <button
+                id="source-pdf"
+                class="source-button active"
+                type="button"
+                data-explanation-source="pdf"
+              >
+                mem版
+              </button>
+              <button
+                id="source-original"
+                class="source-button"
+                type="button"
+                data-explanation-source="original"
+              >
+                原解析
+              </button>
+            </div>
+          </div>
           <div id="explanation-text"></div>
         </section>
 
